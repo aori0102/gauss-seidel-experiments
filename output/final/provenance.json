@@ -4,15 +4,22 @@
     "non-diag-dominance": "../non-diag-dominance"
   },
   "source_cases": {
-    "q-variants": 3740,
-    "non-diag-dominance": 1360
+    "q-variants": 1100,
+    "non-diag-dominance": 400
   },
-  "total_executions": 5100,
-  "unique_cases": 3740,
-  "overlapping_cases_verified_and_counted_once": 1360,
-  "report_size": 100,
-  "error_history_family": "sparse_k2",
+  "total_executions": 1500,
+  "unique_cases": 1100,
+  "overlapping_cases_verified_and_counted_once": 400,
+  "report_sizes": [
+    3,
+    7,
+    24,
+    50,
+    100
+  ],
+  "error_history_size": 3,
   "error_history_seed": 42,
+  "error_history_selection": "smallest size and first configured seed, independent of outcomes",
   "error_history_q_values": [
     0.1,
     0.9,
@@ -22,5 +29,10 @@
   "error_display_limits": [
     1e-12,
     10.0
-  ]
+  ],
+  "examples_selection": "first case sorted by n, seed, q for each q>1/q=1 and success/failure group",
+  "strict_spectral_selection": "all q_target<1 cases, independent of stopping status; exact rho<1 comparison",
+  "strict_spectral_cases": 700,
+  "strict_spectral_maximum": 0.9799105483035613,
+  "spectral_near_one_tolerance": 1e-10
 }

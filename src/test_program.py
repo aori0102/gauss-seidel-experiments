@@ -45,10 +45,10 @@ class GaussSeidelTests(unittest.TestCase):
                 gs.main()
             report.assert_not_called()
 
-    def test_no_argument_pipeline_exports_two_runs_and_three_report_figures(self):
+    def test_no_argument_pipeline_exports_two_runs_and_four_report_figures(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            with patch.object(gs, "DEFAULT_OUTPUT", root), patch.object(gs, "sizes", [3]), patch.object(gs, "q_experiments", [.5, 1., 1.2]), patch.object(gs, "DEFAULT_SEEDS", [42]), patch.object(gs, "DEFAULT_NEIGHBORS", []):
+            with patch.object(gs, "DEFAULT_OUTPUT", root), patch.object(gs, "sizes", [3]), patch.object(gs, "q_experiments", [.5, 1., 1.2]), patch.object(gs, "DEFAULT_SEEDS", [42]):
                 runs = gs.main()
             all_cases = runs["q-variants"]
             subset = runs["non-diag-dominance"]
@@ -63,84 +63,19 @@ class GaussSeidelTests(unittest.TestCase):
                 history = pd.read_csv(folder/"convergence_history.csv")
                 self.assertEqual(sorted(history.q_target.unique()), expected)
             figures = sorted(path.name for path in (root/"final").glob("*.png"))
-            self.assertEqual(figures, ["01_q_vs_iterations.png", "02_error_vs_iterations.png", "03_non_diag_dominance.png"])
+            self.assertEqual(figures, ["01_q_vs_iterations.png", "02_error_vs_iterations.png", "03_non_diag_dominance.png", "04_strict_spectral_radius.png"])
             provenance = json.loads((root/"final/provenance.json").read_text())
             self.assertEqual(provenance["total_executions"], 5)
             self.assertEqual(provenance["unique_cases"], 3)
             self.assertEqual(provenance["overlapping_cases_verified_and_counted_once"], 2)
             self.assertEqual(pd.read_csv(root/"final/convergence_by_regime.csv").runs.sum(), 3)
 
-    def test_sparse_degrees_nested_supports_and_q_control(self):
-        cases = list(prepare.prepare_experiments(10, q_values=[.5, 1.2], seeds=[42], neighbors=[2, 4, 8]))
-        self.assertEqual(len(cases), 8)
-        groups = {family: [c for c in cases if c.family == family] for family in ["dense", "sparse_k2", "sparse_k4", "sparse_k8"]}
-        dense = groups["dense"][0].A
-        masks = []
-        for family, pair in groups.items():
-            first, second = pair
-            off = first.A.copy()
-            np.fill_diagonal(off, 0)
-            mask = off != 0
-            self.assertTrue(np.all(np.count_nonzero(off, axis=1) == first.neighbors))
-            self.assertAlmostEqual(first.density, first.neighbors/9)
-            self.assertAlmostEqual(first.sparsity, 1-first.density)
-            np.testing.assert_array_equal(first.A[mask], dense[mask])
-            np.testing.assert_array_equal(first.A[mask], second.A[mask])
-            for case in pair:
-                self.assertAlmostEqual(prepare.diagonal_dominance_index(case.A), case.q)
-                np.testing.assert_allclose(case.b, case.A @ case.x_exact)
-            if family != "dense":
-                masks.append(mask)
-        self.assertTrue(np.all(masks[0] <= masks[1]))
-        self.assertTrue(np.all(masks[1] <= masks[2]))
-
-    def test_sparse_sampling_does_not_change_dense_baseline(self):
-        old = list(prepare.prepare_experiments(10, q_values=[.7], seeds=[42, 43]))
-        extended = list(prepare.prepare_experiments(10, q_values=[.7], seeds=[42, 43], neighbors=[8, 2, 4]))
-        dense = [case for case in extended if case.family == "dense"]
-        for before, after in zip(old, dense):
-            np.testing.assert_array_equal(before.A, after.A)
-            np.testing.assert_array_equal(before.b, after.b)
-            rng = np.random.default_rng(before.seed)
-            original = prepare.apply_diagonal(rng.uniform(-1, 1, (10, 10)), .7)
-            np.testing.assert_array_equal(original, after.A)
-        reordered = list(prepare.prepare_experiments(10, q_values=[.7], seeds=[42, 43], neighbors=[2, 4, 8]))
-        lookup = {(c.seed, c.family): c.A for c in reordered}
-        for case in extended:
-            np.testing.assert_array_equal(case.A, lookup[case.seed, case.family])
-
-    def test_skip_full_or_impossible_degrees_and_validate_k(self):
-        cases = list(prepare.prepare_experiments(3, q_values=[.5], seeds=[42], neighbors=[1, 2, 4, 8]))
-        self.assertEqual([c.family for c in cases], ["dense", "sparse_k1"])
-        for invalid in [[0], [-1], [2.5], [True], [2, 2]]:
-            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
-                list(prepare.prepare_experiments(10, neighbors=invalid))
-
-    def test_summary_keeps_dense_and_sparse_populations_separate(self):
-        frame = pd.DataFrame([
-            dict(n=10, q_target=.9, family="dense", neighbors=9, density=1., sparsity=0., status="converged", iterations=5, rho=.1, final_error=1e-9),
-            dict(n=10, q_target=.9, family="sparse_k2", neighbors=2, density=2/9, sparsity=7/9, status="max_iterations", iterations=20, rho=1.1, final_error=4.),
-        ])
-        summary = visualization.summarize(frame).set_index("family")
-        self.assertEqual(len(summary), 2)
-        self.assertEqual(summary.loc["dense", "runs"], 1)
-        self.assertEqual(summary.loc["dense", "iterations_median"], 5)
-        self.assertEqual(summary.loc["sparse_k2", "convergence_rate"], 0)
-        self.assertTrue(np.isnan(summary.loc["sparse_k2", "iterations_median"]))
-
-    def test_sparse_pipeline_exports_family_plots_and_unambiguous_history(self):
-        with tempfile.TemporaryDirectory() as directory:
-            frame = gs.run_pipeline("q-variants", experiment_sizes=[6], q_values=[.5, 1.2], experiment_seeds=[42], neighbors=[2, 4], max_iteration=30, output_dir=Path(directory), verbose=False)
-            self.assertEqual(len(frame), 6)
-            self.assertFalse(frame.duplicated(["n", "seed", "family", "q_target"]).any())
-            for folder in ["", "sparse_k2", "sparse_k4"]:
-                for name in ["q_vs_iterations.png", "q_vs_spectral_radius.png", "error_vs_iterations.png"]:
-                    self.assertGreater((Path(directory)/folder/name).stat().st_size, 0)
-            self.assertTrue((Path(directory)/"sparsity_comparison_n6.png").exists())
-            history = pd.read_csv(Path(directory)/"convergence_history.csv")
-            counts = history.groupby(["n", "seed", "family", "q_target"]).size()
-            expected = frame.set_index(["n", "seed", "family", "q_target"])["iterations"]+1
-            pd.testing.assert_series_equal(counts.sort_index(), expected.sort_index(), check_names=False)
+    def test_dense_generation_matches_original_distribution(self):
+        cases = list(prepare.prepare_experiments(10, q_values=[.7], seeds=[42, 43]))
+        self.assertEqual(len(cases), 2)
+        for case in cases:
+            original = prepare.apply_diagonal(np.random.default_rng(case.seed).uniform(-1, 1, (10, 10)), .7)
+            np.testing.assert_array_equal(case.A, original)
 
     def test_prepared_cases_share_off_diagonal_values_not_mutable_arrays(self):
         cases = list(prepare.prepare_experiments(4, q_values=[.5, 1.2], seeds=[42]))
@@ -279,6 +214,8 @@ class GaussSeidelTests(unittest.TestCase):
             history = pd.read_csv(Path(directory) / "convergence_history.csv")
             self.assertEqual(len(history), int((frame.iterations + 1).sum()))
             self.assertEqual(list(pd.read_csv(Path(directory) / "results.csv").columns), gs.RESULT_COLUMNS)
+            self.assertFalse(set(frame.columns) & {"family", "neighbors", "density", "sparsity"})
+            self.assertFalse(any("sparse" in path.name or "sparsity" in path.name for path in Path(directory).rglob("*")))
 
 
 if __name__ == "__main__":

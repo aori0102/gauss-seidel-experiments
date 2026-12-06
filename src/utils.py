@@ -17,10 +17,6 @@ class Result:
     rho: float | None = None
     final_error: float | None = None
     history: list[tuple[int, float, float | None]] = field(default_factory=list)
-    family: str = "dense"
-    neighbors: int | None = None
-    density: float | None = None
-    sparsity: float | None = None
 
 
 def real_array(value, name: str) -> np.ndarray:

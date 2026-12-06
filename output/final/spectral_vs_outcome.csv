@@ -1,0 +1,6 @@
+regime,spectral_condition,status,runs
+q=1,rho near 1,max_iterations,1
+q=1,rho<1,converged,99
+q>1,rho<1,converged,282
+q>1,rho>1,max_iterations,2
+q>1,rho>1,numerical_error,16

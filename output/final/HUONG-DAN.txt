@@ -1,12 +1,17 @@
-BỘ HÌNH VÀ SỐ LIỆU GỌN CHO BÁO CÁO
+BỘ HÌNH VÀ SỐ LIỆU CHO HAI CÂU HỎI CỦA ĐỀ TÀI
 
-01_q_vs_iterations.png: câu hỏi 1. So sánh q và số vòng lặp tại n=100; dải màu là khoảng tứ phân vị. Số vòng chỉ tổng hợp các lần đạt ngưỡng; đọc cùng ô tỷ lệ đạt ngưỡng.
-02_error_vs_iterations.png: quá trình giảm/tăng sai số tại n=100, bộ sparse_k2, seed=42. Các đường dùng cùng phần ngoài đường chéo. Sai số hiển thị trong [1e-12,10]; tam giác đánh dấu vượt ngưỡng trên, không sửa dữ liệu thật. Ngưỡng dừng dựa vào phần dư, không phải sai số nghiệm.
-03_non_diag_dominance.png: câu hỏi 2. Bán kính phổ và tỷ lệ đạt ngưỡng cho q>=1 tại n=100; q=1 chỉ là biên không chéo trội nghiêm ngặt. Trung vị rho dưới 1 không bảo đảm mọi seed có rho dưới 1.
+01_q_vs_iterations.png: tốc độ hội tụ khi chéo trội nghiêm ngặt (q<1). Mỗi đường là một kích thước; trung vị và khoảng tứ phân vị số vòng chỉ dùng các lần đạt ngưỡng, ô bên phải cho tỷ lệ đạt ngưỡng.
+02_error_vs_iterations.png: lịch sử sai số với n=3, seed=42, cùng phần ngoài đường chéo khi đổi q. Quy tắc chọn cố định là kích thước nhỏ nhất và seed đầu tiên. Sai số hiển thị trong [1e-12,10]; tam giác đánh dấu vượt ngưỡng, không sửa CSV. Điều kiện dừng dùng phần dư, không dùng sai số nghiệm.
+03_non_diag_dominance.png: bán kính phổ và tỷ lệ đạt ngưỡng với q>=1, so sánh theo kích thước. q=1 vẫn chéo trội không nghiêm ngặt; q>1 mới không chéo trội trong cách sinh này. Trung vị rho<1 không bảo đảm mọi seed đều có rho<1.
 
-q_summary.csv: bảng thống kê ở kích thước được chọn, không gộp các bộ thưa với bộ đặc.
-convergence_by_regime.csv: số lần đạt ngưỡng theo q<1, q=1, q>1, dùng toàn bộ kích thước.
-non_diagonal_examples.csv: tối đa sáu lần chạy thực tế minh họa đạt/không đạt ngưỡng khi q>=1, ưu tiên q>1. numerical_error và max_iterations là trạng thái tính toán; max_iterations không tự chứng minh phân kỳ.
+04_strict_spectral_radius.png: q<1; ô trái là trung vị/khoảng tứ phân vị rho, ô phải là rho lớn nhất qua mọi seed trong từng nhóm (n,q), không lọc theo trạng thái dừng. Cả hai ô có đường rho=1. Dùng cực đại để kiểm tra mọi trường hợp, không suy từ trung vị.
 
-Hai bộ có 1360 trường hợp q>=1 trùng nhau. Đã đối chiếu toàn bộ kết quả trùng, chỉ đếm một lần trong bảng tổng hợp: 3740 trường hợp duy nhất, không phải 5100 mẫu độc lập.
-provenance.json ghi nguồn và quy tắc chọn hình. Hình dùng kích thước lớn nhất có ở cả hai bộ; ưu tiên bộ sparse_k2 và seed đầu tiên trong cấu hình, không chọn lại seed theo kết quả đẹp.
+Lý thuyết: rho(B_GS)<1 là điều kiện cần và đủ để GS hội tụ với mọi nghiệm khởi đầu. Chéo trội nghiêm ngặt là điều kiện đủ. q>=1 không tự suy ra phân kỳ. max_iterations chỉ là hết ngân sách vòng lặp; numerical_error là lỗi số học. Không dùng riêng hai trạng thái này để chứng minh phân kỳ. Với rho gần 1 cần lưu ý sai số làm tròn.
+
+strict_spectral_summary.csv: số trường hợp, min/trung vị/tứ phân vị/max rho và số rho<1, rho>=1 cho từng (n,q) với q<1.
+q_summary.csv: thống kê theo n và q, không trộn kích thước.
+convergence_by_regime.csv: thống kê q<1, q=1, q>1 theo từng n.
+non_diagonal_examples.csv: tối đa bốn ví dụ thực tế đạt/không đạt ngưỡng, tách q>1 và q=1.
+spectral_vs_outcome.csv: đối chiếu rho<1 / rho gần 1 / rho>1 với trạng thái dừng; vùng gần 1 có sai khác không quá 1e-10.
+
+Hai bộ có 400 trường hợp trùng, đã đối chiếu toàn bộ và chỉ đếm một lần: 1100 trường hợp duy nhất. provenance.json dùng đường dẫn tương đối từ thư mục chứa nó và ghi quy tắc chọn hình, ví dụ.
