@@ -16,7 +16,7 @@
   "q_selection": "configured q_target >= 1 (including boundary q=1)",
   "sizes": [
     3,
-    16,
+    7,
     24,
     50,
     100
@@ -51,31 +51,7 @@
   ],
   "tol": 1e-08,
   "max_iter": 10000,
-  "neighbors": [
-    2,
-    4,
-    8
-  ],
-  "expected_cases": 1360,
-  "skipped_neighbors_by_size": {
-    "3": [
-      2,
-      4,
-      8
-    ],
-    "16": [],
-    "24": [],
-    "50": [],
-    "100": []
-  },
-  "families": [
-    "dense",
-    "sparse_k2",
-    "sparse_k4",
-    "sparse_k8"
-  ],
-  "sparsity_definition": "Off-diagonal density = k/(n-1); sparsity = 1-density. Diagonal excluded.",
-  "sparse_generation": "Nested row permutations from independent SeedSequence([seed,n,9173]); retained weights match dense. Supports and weights fixed across q. k>=n-1 skipped (dense already included).",
+  "expected_cases": 400,
   "norm": "infinity",
   "stopping_rule": "||b-Ax||_inf / max(1, ||b||_inf) <= tol",
   "x_exact": "ones(n)",

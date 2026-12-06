@@ -1,4 +1,4 @@
-"""Run both experiment sets in order, then build the three report figures."""
+"""Run both experiment sets in order, then build the four report figures."""
 
 import csv
 import json
@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from prepare import (
-    DEFAULT_Q_VALUES, DEFAULT_SEEDS, DEFAULT_SIZES, DEFAULT_NEIGHBORS,
+    DEFAULT_Q_VALUES, DEFAULT_SEEDS, DEFAULT_SIZES,
     diagonal_dominance_index, prepare_experiments,
 )
 from solve import solve_gauss_seidel, spectral_radius
@@ -30,9 +30,8 @@ MODES = ("q-variants", "non-diag-dominance")
 RESULT_COLUMNS = [
     "n", "seed", "q_target", "q_actual", "rho", "iterations", "status",
     "success", "final_residual", "final_error", "message",
-    "family", "neighbors", "density", "sparsity",
 ]
-HISTORY_COLUMNS = ["n", "seed", "q_target", "iteration", "residual", "error", "family", "neighbors", "density", "sparsity"]
+HISTORY_COLUMNS = ["n", "seed", "q_target", "iteration", "residual", "error"]
 
 
 def run_experiments_on_size(
@@ -40,13 +39,12 @@ def run_experiments_on_size(
     *,
     q_values=None,
     seeds=None,
-    neighbors=None,
     tol: float = 1e-8,
     max_iteration: int = 10000,
     verbose: bool = True,
 ) -> list[Result]:
     """Connect the prepared cases to the solver and attach run metadata."""
-    cases = prepare_experiments(size, q_values=q_values, seeds=seeds, neighbors=neighbors)
+    cases = prepare_experiments(size, q_values=q_values, seeds=seeds)
     results = []
     for case in cases:
         result = solve_gauss_seidel(
@@ -56,13 +54,9 @@ def run_experiments_on_size(
         result.seed = case.seed
         result.q_actual = diagonal_dominance_index(case.A)
         result.rho = spectral_radius(case.A)
-        result.family = case.family
-        result.neighbors = case.neighbors
-        result.density = case.density
-        result.sparsity = case.sparsity
         results.append(result)
         if verbose:
-            print(f"{case.family:10s} n={size:4d} seed={case.seed:3d} k={case.neighbors:3d} q={case.q:.3g} rho={result.rho:.6g} steps={result.k:5d} {result.status}", flush=True)
+            print(f"n={size:4d} seed={case.seed:3d} q={case.q:.3g} rho={result.rho:.6g} steps={result.k:5d} {result.status}", flush=True)
     return results
 
 
@@ -71,7 +65,6 @@ def result_record(result: Result) -> dict:
         result.size, result.seed, result.q, result.q_actual, result.rho,
         result.k, result.status, result.success, result.residual,
         result.final_error, result.message,
-        result.family, result.neighbors, result.density, result.sparsity,
     ]))
 
 
@@ -96,7 +89,6 @@ def run_pipeline(
     experiment_sizes=None,
     q_values=None,
     experiment_seeds=None,
-    neighbors=None,
     tol: float = DEFAULT_TOL,
     max_iteration: int = DEFAULT_MAX_ITERATION,
     output_dir: Path | None = None,
@@ -111,18 +103,15 @@ def run_pipeline(
     selected_q = select_q_values(mode, configured_q)
     experiment_sizes = list(sizes if experiment_sizes is None else experiment_sizes)
     experiment_seeds = list(DEFAULT_SEEDS if experiment_seeds is None else experiment_seeds)
-    neighbors = list(DEFAULT_NEIGHBORS if neighbors is None else neighbors)
     if not experiment_sizes or any(isinstance(n, (bool, np.bool_)) or not isinstance(n, (int, np.integer)) or n < 2 for n in experiment_sizes):
         raise ValueError("Configured sizes must contain integers >= 2.")
     if not experiment_seeds or any(isinstance(seed, (bool, np.bool_)) or not isinstance(seed, (int, np.integer)) or seed < 0 for seed in experiment_seeds):
         raise ValueError("Configured seeds must contain nonnegative integers.")
-    if any(isinstance(k, (bool, np.bool_)) or not isinstance(k, (int, np.integer)) or k < 1 for k in neighbors):
-        raise ValueError("Configured neighbors must contain positive integers.")
     if not np.isscalar(tol) or not np.isfinite(tol) or tol <= 0:
         raise ValueError("tol must be finite and > 0.")
     if isinstance(max_iteration, (bool, np.bool_)) or not isinstance(max_iteration, (int, np.integer)) or max_iteration < 1:
         raise ValueError("max_iteration must be a positive integer.")
-    for name, values in [("sizes", experiment_sizes), ("seeds", experiment_seeds), ("neighbors", neighbors)]:
+    for name, values in [("sizes", experiment_sizes), ("seeds", experiment_seeds)]:
         if len(set(values)) != len(values):
             raise ValueError(f"Duplicate configured {name} would repeat experiment cases.")
     output_dir = Path(output_dir) if output_dir is not None else DEFAULT_OUTPUT / mode
@@ -133,12 +122,7 @@ def run_pipeline(
         "q_selection": "all configured q values" if mode == "q-variants" else "configured q_target >= 1 (including boundary q=1)",
         "sizes": experiment_sizes, "q_values": selected_q, "seeds": experiment_seeds,
         "tol": tol, "max_iter": max_iteration,
-        "neighbors": neighbors,
-        "expected_cases": sum(1 + sum(k < n - 1 for k in neighbors) for n in experiment_sizes) * len(experiment_seeds) * len(selected_q),
-        "skipped_neighbors_by_size": {str(n): [k for k in neighbors if k >= n - 1] for n in experiment_sizes},
-        "families": ["dense"] + [f"sparse_k{k}" for k in neighbors if any(k < n - 1 for n in experiment_sizes)],
-        "sparsity_definition": "Off-diagonal density = k/(n-1); sparsity = 1-density. Diagonal excluded.",
-        "sparse_generation": "Nested row permutations from independent SeedSequence([seed,n,9173]); retained weights match dense. Supports and weights fixed across q. k>=n-1 skipped (dense already included).",
+        "expected_cases": len(experiment_sizes) * len(experiment_seeds) * len(selected_q),
         "norm": "infinity", "stopping_rule": "||b-Ax||_inf / max(1, ||b||_inf) <= tol",
         "x_exact": "ones(n)", "x0": "zeros(n)",
         "generation": "default_rng(seed).uniform(-1, 1, (n,n)); off-diagonal fixed across q; a_ii=sum_j!=i|a_ij|/q",
@@ -159,13 +143,13 @@ def run_pipeline(
         history_writer.writerow(HISTORY_COLUMNS)
         for n in experiment_sizes:
             for seed in experiment_seeds:
-                results = run_experiments_on_size(n, q_values=selected_q, seeds=[seed], neighbors=neighbors, tol=tol, max_iteration=max_iteration, verbose=verbose)
+                results = run_experiments_on_size(n, q_values=selected_q, seeds=[seed], tol=tol, max_iteration=max_iteration, verbose=verbose)
                 for result in results:
                     record = result_record(result)
                     records.append(record)
                     result_writer.writerow(record)
                     for k, residual, error in result.history:
-                        history_writer.writerow([n, seed, result.q, k, residual, error, result.family, result.neighbors, result.density, result.sparsity])
+                        history_writer.writerow([n, seed, result.q, k, residual, error])
                 result_file.flush()
                 history_file.flush()
     frame = pd.DataFrame(records, columns=RESULT_COLUMNS)
